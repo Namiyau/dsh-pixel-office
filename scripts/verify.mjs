@@ -371,6 +371,76 @@ check(!nativeBuilding || nativeBuilding.floors.every((floor) => floor.sessionId 
   'native side conversation should not become a floor');
 check(modules.selectRoom(nativeModel, 'plain-side') === null, 'native side conversation should not become a room');
 
+// ---------------------------------------------------------------- stale subagent pruning
+// Catalog records are historical: hide a worker after 24 hours without activity,
+// keep running workers, and keep records whose age cannot be determined.
+const DAY = 24 * 60 * 60 * 1000;
+const staleCatalog = [
+  { id: 'team-stale', mode: 'continuable', name: 'stale-idle', label: 'Idle old', createdAt: NOW - 3 * DAY },
+  { id: 'team-running', mode: 'continuable', name: 'stale-running', label: 'Old but running', createdAt: NOW - 3 * DAY },
+  { id: 'team-fresh', mode: 'continuable', name: 'fresh', label: 'Fresh', createdAt: NOW - 2 * DAY },
+  { id: 'team-ghost', mode: 'continuable', name: 'old-ghost', label: 'Old ghost', createdAt: NOW - 2 * DAY },
+];
+const staleById = {
+  'stale-team': {
+    id: 'stale-team', title: 'Old team', running: false, updatedAt: NOW - 3 * DAY,
+    projectionValues: { agentTeam: { enabled: true, tasks: [] }, subagentCatalog: staleCatalog },
+  },
+  'team-stale': {
+    id: 'team-stale', displayTitle: 'Idle old', parentId: 'stale-team', origin: 'subagent',
+    running: false, updatedAt: NOW - 2 * DAY, projectionValues: { subagentCatalog: [] },
+  },
+  'team-running': {
+    id: 'team-running', displayTitle: 'Old but running', parentId: 'stale-team', origin: 'subagent',
+    running: true, updatedAt: NOW - 2 * DAY, projectionValues: { subagentCatalog: [] },
+  },
+  'team-fresh': {
+    id: 'team-fresh', displayTitle: 'Fresh', parentId: 'stale-team', origin: 'subagent',
+    running: false, updatedAt: NOW - 23 * 60 * 60 * 1000, projectionValues: { subagentCatalog: [] },
+  },
+  'plain-stale': {
+    id: 'plain-stale', title: 'Plain old', running: false, updatedAt: NOW - 3 * DAY,
+    projectionValues: {
+      agentTeam: { enabled: false, tasks: [] },
+      subagentCatalog: [
+        { id: 'plain-old', mode: 'continuable', name: 'plain-old', createdAt: NOW - 2 * DAY },
+        { id: 'plain-recent', mode: 'continuable', name: 'plain-recent', createdAt: NOW - 2 * DAY },
+      ],
+    },
+  },
+  'plain-old': {
+    id: 'plain-old', displayTitle: 'Old helper', parentId: 'plain-stale', origin: 'subagent',
+    running: false, updatedAt: NOW - 2 * DAY, projectionValues: { subagentCatalog: [] },
+  },
+  'plain-recent': {
+    id: 'plain-recent', displayTitle: 'Recent helper', parentId: 'plain-stale', origin: 'subagent',
+    running: false, updatedAt: NOW - 60 * 60 * 1000, projectionValues: { subagentCatalog: [] },
+  },
+};
+const staleModel = modules.buildOfficeModel(
+  { phase: 'ready', ids: Object.keys(staleById), byId: staleById, projectionsBySession: {} },
+  {
+    phase: 'ready',
+    items: [{
+      workspaceId: 'ws-stale', title: 'stale', path: 'D:/stale', createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:01.000Z', sessionIds: ['stale-team', 'plain-stale'],
+    }],
+    archivedSessionIds: [], pinnedSessionIds: [],
+  },
+);
+const staleBuilding = modules.selectBuilding(staleModel, 'ws-stale');
+const staleTeamFloor = staleBuilding && staleBuilding.floors.find((floor) => floor.sessionId === 'stale-team');
+const stalePlainFloor = staleBuilding && staleBuilding.floors.find((floor) => floor.sessionId === 'plain-stale');
+check(staleTeamFloor && JSON.stringify(staleTeamFloor.workers.map((worker) => worker.name).sort()) === JSON.stringify(['fresh', 'stale-running']),
+  'stale Team workers: keep running and recent catalog entries only');
+check(staleTeamFloor && staleTeamFloor.teamSize === 3, `stale Team teamSize: expected 3, got ${staleTeamFloor && staleTeamFloor.teamSize}`);
+check(staleTeamFloor && staleTeamFloor.workers.every((worker) => worker.role === 'teammate'), 'stale Team survivors keep teammate role');
+check(stalePlainFloor && JSON.stringify(stalePlainFloor.workers.map((worker) => worker.name)) === JSON.stringify(['plain-recent']),
+  'stale ordinary subagents: hide old entries and keep recent ones');
+check(staleModel.totals.members === 3, `stale totals.members: expected 3, got ${staleModel.totals.members}`);
+check(!staleBuilding || staleBuilding.floors.every((floor) => floor.workers.every((worker) => !['team-stale', 'team-ghost', 'plain-old'].includes(worker.sessionId))),
+  'stale subagent sessions must not appear as workers');
+
 // ---------------------------------------------------------------- scene assertions
 const viewports = [
   { w: 480, h: 320 },

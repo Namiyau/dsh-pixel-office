@@ -7,6 +7,7 @@ const OFFICE_WORK_PROJECTION = 'sessionKanban';
 const OFFICE_TEAM_PROJECTION = 'agentTeam';
 const OFFICE_MAX_STAFF = 6;
 const OFFICE_ACCENT_COUNT = 8;
+const OFFICE_SUBAGENT_IDLE_MS = 24 * 60 * 60 * 1000;
 
 /** FNV-1a: stable accent/seed per workspace or session. */
 function officeHash(text) {
@@ -76,6 +77,19 @@ function officeCatalogNameOf(entry, sessionId) {
   return '';
 }
 
+/** A worker stays visible while running or within 24 hours of its last activity. */
+function officeSubagentVisible(sessionId, catalog, sessions, now) {
+  const live = sessions.get(sessionId);
+  if (live && live.running) return true;
+  let lastUsed = live ? live.updatedAt : 0;
+  for (const item of catalog) {
+    if (!item || item.id !== sessionId) continue;
+    lastUsed = Math.max(lastUsed, officeNumber(item.createdAt, 0));
+    break;
+  }
+  return lastUsed <= 0 || now - lastUsed < OFFICE_SUBAGENT_IDLE_MS;
+}
+
 /** Agent Team roster for the leader entry, or null when this entry is not a team leader. */
 function officeTeamOf(entry) {
   const values = entry && entry.projectionValues;
@@ -136,7 +150,7 @@ function officeWorkerOf(source, role, sessions) {
 }
 
 /** Fold one top-level session into a floor (the session is the boss; the rest are staff). */
-function officeFloorOf(session, sessions, children) {
+function officeFloorOf(session, sessions, children, now) {
   const team = session.team;
   const workers = [];
   const seen = new Set([session.id]);
@@ -148,6 +162,7 @@ function officeFloorOf(session, sessions, children) {
         continue;
       }
       if (seen.has(member.id)) continue;
+      if (!officeSubagentVisible(member.id, session.catalogEntries, sessions, now)) continue;
       seen.add(member.id);
       workers.push(officeWorkerOf({ sessionId: member.id, name: member.name }, 'teammate', sessions));
     }
@@ -157,6 +172,7 @@ function officeFloorOf(session, sessions, children) {
     // DSH 0.3 also records `parentId` for side conversations and rewind children;
     // only `origin: 'subagent'` children belong to a session's staff.
     if (child.origin !== 'subagent') continue;
+    if (!officeSubagentVisible(child.id, session.catalogEntries, sessions, now)) continue;
     seen.add(child.id);
     const teammate = team && team.members.find((member) => member.id === child.id);
     workers.push(officeWorkerOf(
@@ -223,6 +239,7 @@ function buildOfficeModel(sessionSnapshot, workspaceSnapshot) {
   const archived = new Set(
     Array.isArray(workspaceValues.archivedSessionIds) ? workspaceValues.archivedSessionIds : [],
   );
+  const now = Date.now();
 
   const sessions = new Map();
   for (const id of ids) {
@@ -264,7 +281,7 @@ function buildOfficeModel(sessionSnapshot, workspaceSnapshot) {
       // OfficeModel floors are top-level Sessions only (children stay with their parent).
       if (!session || session.parentId) continue;
       assigned.add(id);
-      floors.push(officeFloorOf(session, sessions, children));
+      floors.push(officeFloorOf(session, sessions, children, now));
     }
     buildings.push(officeBuildingOf(workspace, floors));
   }
@@ -275,7 +292,7 @@ function buildOfficeModel(sessionSnapshot, workspaceSnapshot) {
     // Children live inside their leading session's floor; only roots become floors.
     if (session.parentId) continue;
     assigned.add(session.id);
-    ungroupedFloors.push(officeFloorOf(session, sessions, children));
+    ungroupedFloors.push(officeFloorOf(session, sessions, children, now));
   }
   if (ungroupedFloors.length > 0) {
     buildings.push(officeBuildingOf({ workspaceId: 'ungrouped', ungrouped: true }, ungroupedFloors));

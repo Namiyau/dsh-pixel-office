@@ -1,6 +1,6 @@
 {
   "name": "dsh-pixel-office",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "description": "Pixel-art office for DeepSeek Harness: one fixed-pixel tower where every workspace is a floor and every session is an office, with lit windows, scrolling floors and click-through into any session.",
   "license": "MIT",

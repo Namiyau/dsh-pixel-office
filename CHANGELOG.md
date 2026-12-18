@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.2] - 2026-12-18
+
+- Hide idle subagent/teammate workers after 24 hours without activity, using the child Session's `updatedAt` (falling back to the catalog entry's `createdAt`); running workers are always kept.
+
 ## [0.1.1] - 2026-12-18
 
 - Adapt the read-only office model to DSH 0.3.0-rc.2: derive an enabled Agent Team's roster and staff names from native `subagentCatalog`, keep ordinary subagents distinct from teammates, and ignore non-subagent workspace children such as side conversations.
