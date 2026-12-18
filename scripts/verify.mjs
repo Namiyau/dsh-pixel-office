@@ -258,6 +258,119 @@ const roomIdle = modules.selectRoom(model, 'idle');
 check(!!roomIdle && roomIdle.staff.length === 0, 'idle room should have no staff');
 check(modules.selectRoom(model, 'missing') === null, 'selectRoom(missing) should be null');
 
+// ---------------------------------------------------------------- DSH 0.3 native shapes
+// 0.3 stores Team mode/tasks in agentTeam, teammate names/ids in the lead's
+// subagentCatalog, marks subagents by origin, and can include side conversations
+// in workspace membership. OfficeModel must keep its existing shape over these.
+const nativeById = {
+  'plain-lead': {
+    id: 'plain-lead',
+    title: '普通任务',
+    running: true,
+    updatedAt: NOW,
+    projectionValues: {
+      agentTeam: { enabled: false, tasks: [] },
+      subagentCatalog: [{
+        id: 'plain-helper', mode: 'continuable', name: 'ordinary-helper',
+        label: 'Complete ordinary task', createdAt: NOW - 500,
+      }],
+    },
+  },
+  'plain-helper': {
+    id: 'plain-helper',
+    displayTitle: 'Complete ordinary task',
+    parentId: 'plain-lead',
+    origin: 'subagent',
+    running: true,
+    updatedAt: NOW - 1000,
+    projectionValues: { subagentCatalog: [] },
+  },
+  'plain-side': {
+    id: 'plain-side',
+    title: '旁支会话',
+    parentId: 'plain-lead',
+    origin: 'side',
+    running: false,
+    updatedAt: NOW - 1500,
+  },
+  'team-lead': {
+    id: 'team-lead',
+    title: '团队任务',
+    running: false,
+    updatedAt: NOW - 100,
+    projectionValues: {
+      agentTeam: {
+        enabled: true,
+        tasks: [{
+          id: 'task-1', revision: 2, subject: 'Review implementation',
+          description: 'Review the implementation.', status: 'in_progress',
+          ownerId: 'reviewer', ownerName: 'reviewer', blockedBy: [], writeScopes: [],
+          ready: false, writeScopeWarnings: [],
+        }],
+      },
+      subagentCatalog: [
+        { id: 'reviewer', mode: 'continuable', name: 'reviewer', label: 'Review implementation', createdAt: NOW },
+        { id: 'tester', mode: 'continuable', name: 'tester', label: 'Test implementation', createdAt: NOW },
+      ],
+    },
+  },
+  reviewer: {
+    id: 'reviewer',
+    displayTitle: 'Review implementation',
+    parentId: 'team-lead',
+    origin: 'subagent',
+    running: true,
+    updatedAt: NOW - 200,
+    projectionValues: { subagentCatalog: [] },
+  },
+  tester: {
+    id: 'tester',
+    displayTitle: 'Test implementation',
+    parentId: 'team-lead',
+    origin: 'subagent',
+    running: false,
+    updatedAt: NOW - 300,
+    projectionValues: { subagentCatalog: [] },
+  },
+};
+const nativeModel = modules.buildOfficeModel(
+  { phase: 'ready', ids: Object.keys(nativeById), byId: nativeById, projectionsBySession: {} },
+  {
+    phase: 'ready',
+    items: [{
+      workspaceId: 'ws-native', title: 'native', path: 'D:/native', createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:01.000Z',
+      sessionIds: ['team-lead', 'plain-lead', 'plain-side'],
+    }],
+    archivedSessionIds: [],
+    pinnedSessionIds: [],
+  },
+);
+const nativeBuilding = modules.selectBuilding(nativeModel, 'ws-native');
+check(nativeModel.totals.sessions === 2, `native totals.sessions: expected 2 top-level sessions, got ${nativeModel.totals.sessions}`);
+check(nativeModel.totals.members === 3, `native totals.members: expected 3 staff, got ${nativeModel.totals.members}`);
+check(!!nativeBuilding && nativeBuilding.floors.length === 2,
+  `native workspace floors: expected 2 top-level floors, got ${nativeBuilding && nativeBuilding.floors.length}`);
+const nativeTeam = nativeBuilding && nativeBuilding.floors.find((floor) => floor.sessionId === 'team-lead');
+check(!!nativeTeam, 'native Team floor missing');
+check(nativeTeam && nativeTeam.teamSize === 3, `native Team teamSize: expected 3, got ${nativeTeam && nativeTeam.teamSize}`);
+check(nativeTeam && nativeTeam.workers.length === 2, `native Team workers: expected reviewer and tester, got ${nativeTeam && nativeTeam.workers.length}`);
+check(nativeTeam && nativeTeam.workers.every((worker) => worker.role === 'teammate'),
+  'native Team members should be teammates');
+check(nativeTeam && JSON.stringify(nativeTeam.workers.map((worker) => worker.name).sort()) === JSON.stringify(['reviewer', 'tester']),
+  'native Team names should come from subagentCatalog');
+const nativePlain = nativeBuilding && nativeBuilding.floors.find((floor) => floor.sessionId === 'plain-lead');
+check(!!nativePlain, 'native ordinary-subagent floor missing');
+check(nativePlain && nativePlain.workers.length === 1, `native ordinary worker: expected 1, got ${nativePlain && nativePlain.workers.length}`);
+const nativeHelper = nativePlain && nativePlain.workers[0];
+check(nativeHelper && nativeHelper.role === 'subagent', 'native ordinary child should remain a subagent');
+check(nativeHelper && nativeHelper.name === 'ordinary-helper', 'native ordinary child name should come from subagentCatalog');
+check(nativeHelper && nativeHelper.title === 'Complete ordinary task' && nativeHelper.running === true,
+  'native ordinary child should keep its native display title and running state');
+check(!nativeBuilding || nativeBuilding.floors.every((floor) => floor.sessionId !== 'plain-side'),
+  'native side conversation should not become a floor');
+check(modules.selectRoom(nativeModel, 'plain-side') === null, 'native side conversation should not become a room');
+
 // ---------------------------------------------------------------- scene assertions
 const viewports = [
   { w: 480, h: 320 },

@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Adapt the read-only office model to DSH 0.3.0-rc.2: derive an enabled Agent Team's roster and staff names from native `subagentCatalog`, keep ordinary subagents distinct from teammates, and ignore non-subagent workspace children such as side conversations.
+
 ## [0.1.0] - 2026-11-06
 
 First public release.

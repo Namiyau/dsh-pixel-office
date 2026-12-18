@@ -10,7 +10,7 @@
 [![npm](https://img.shields.io/npm/v/dsh-pixel-office)](https://www.npmjs.com/package/dsh-pixel-office)
 [![license](https://img.shields.io/github/license/Thunderunruly/agent-office?color=blue)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/Thunderunruly/agent-office?style=flat)](https://github.com/Thunderunruly/agent-office)
-[![DSH](https://img.shields.io/badge/DSH-0.2.1--rc.3%2B-5B4CF0)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.2.1--rc.3%2B%20%7C%200.3.0--rc.2%2B-5B4CF0)](https://github.com/deepseek-ai/deepseek-harness)
 
 ## 效果
 
@@ -28,14 +28,14 @@
 - **三种视图**：整栋楼（全部工作区）→ 工作区楼层平面（该层所有办公室）→ 会话房间（一个团队）。面包屑与 `Esc` 都能逐层返回。
 - **活数据、不刷新**：订阅宿主的 `sessions.list` / `workspaces.list` 快照，运行状态、标题、团队人数、待办进度、最近工作实时更新。
 - **亮灯即工作中**：楼层状态条、办公室窗户、桌面台灯都跟随 `running`；昼夜按本地时间 07:00–19:00 自动切换，也能手动锁定。
-- **懂 Agent Teams**：优先使用 `agentTeam` 投影（lead + teammates）；投影缺席时从会话图（`parentId` 子会话）兜底推导员工。主会话坐老板办公室，团队成员与子代理坐开放办公区。Super-agent 等未来编排器的 Worker 会话同样按会话图显示，不需要改画布。
+- **懂 Agent Teams**：DSH 0.3 使用 `agentTeam` 投影与原生 `subagentCatalog` 名单/名称（仍兼容旧的 `agentTeam.members`），并用 `origin: 'subagent'` 的子会话兜底，因此 Super-agent 等未来编排器的 Worker 会话也能显示；旁支会话不会进入办公室。主会话坐老板办公室，团队成员与子代理坐开放办公区。
 - **点击即导航**：点楼层进工作区，点办公室进房间，点房间里的角色直接打开那个会话；`Esc` 返回上一层。
 - **固定像素世界**：每个物件尺寸固定（楼层 32px、楼宽 420、办公室 210×150、房间核心 760×488），调整窗口大小是"露出更多/更少"，不会把画面拉大压扁；一屏放不下时用电梯井上的像素翻页箭头按页翻。
 - **宿主原生界面**：页面外壳优先使用宿主的 `Button` / `SegmentedControl` / `Modal` / `Tooltip`（拿不到时自动回退到内置实现），深浅色主题与未来的 DSH 皮肤都能跟随。
 
 ## 安装
 
-需要 DSH **0.2.1-rc.3** 或更新版本（带 Web UI 与插件支持）。
+支持 DSH **0.2.1-rc.3–0.2.x** 与 **0.3.0-rc.2–0.3.x**（带 Web UI 与插件支持）。
 
 1. **从 npm 安装**（推荐）：
 
@@ -96,7 +96,7 @@
 
 - 开放办公区最多 6 个工位，多出的成员显示为「还有 N 位成员」提示。
 - 房间是只读可视化：暂不支持在画布里批准权限或给会话发消息。
-- 窗口宽度低于约 700 逻辑像素时，固定房间核心会被对称裁切（老板办公室和全部工位保持完整，只裁外围装饰）。
+- 窗口宽度低于 760 像素的房间核心时，固定场景会被对称裁切；使用足够宽的窗口可看到全部六个工位和老板办公室。
 - 视觉验证在真实 DSH 页面进行；插件本身不附带预览页。
 
 ## 开发

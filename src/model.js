@@ -59,11 +59,41 @@ function officeWorkOf(entry) {
   };
 }
 
+/** Direct native subagent catalog entries recorded on a Session summary. */
+function officeCatalogOf(entry) {
+  if (entry && Array.isArray(entry.catalogEntries)) return entry.catalogEntries;
+  const values = entry && entry.projectionValues;
+  return values && Array.isArray(values.subagentCatalog) ? values.subagentCatalog : [];
+}
+
+/** Native subagent catalog display name, when the entry represents a local child Session. */
+function officeCatalogNameOf(entry, sessionId) {
+  for (const item of officeCatalogOf(entry)) {
+    if (!item || item.id !== sessionId || item.mode === 'external') continue;
+    if (typeof item.name === 'string' && item.name) return item.name;
+    if (typeof item.label === 'string' && item.label) return item.label;
+  }
+  return '';
+}
+
 /** Agent Team roster for the leader entry, or null when this entry is not a team leader. */
 function officeTeamOf(entry) {
   const values = entry && entry.projectionValues;
   const team = values && values[OFFICE_TEAM_PROJECTION];
-  if (!team || !Array.isArray(team.members)) return null;
+  if (!team || typeof team !== 'object') return null;
+  // DSH 0.3 records Team mode and shared tasks in `agentTeam`; its teammates are
+  // ordinary continuable children listed in the lead's native `subagentCatalog`.
+  if (!Array.isArray(team.members)) {
+    if (team.enabled !== true) return null;
+    const members = [{ id: entry.id, name: 'lead', role: 'lead' }];
+    for (const item of officeCatalogOf(entry)) {
+      if (!item || typeof item.id !== 'string' || !item.id || item.mode === 'external') continue;
+      if (members.some((member) => member.id === item.id)) continue;
+      const name = officeCatalogNameOf(entry, item.id);
+      members.push({ id: item.id, name, role: 'teammate' });
+    }
+    return { leadId: entry.id, members, native: true };
+  }
   const members = [];
   for (const member of team.members) {
     if (!member || typeof member.id !== 'string' || !member.id) continue;
@@ -124,9 +154,16 @@ function officeFloorOf(session, sessions, children) {
   }
   for (const child of children.get(session.id) || []) {
     if (seen.has(child.id)) continue;
-    if (child.origin === 'fork') continue;
+    // DSH 0.3 also records `parentId` for side conversations and rewind children;
+    // only `origin: 'subagent'` children belong to a session's staff.
+    if (child.origin !== 'subagent') continue;
     seen.add(child.id);
-    workers.push(officeWorkerOf({ sessionId: child.id, name: '' }, 'subagent', sessions));
+    const teammate = team && team.members.find((member) => member.id === child.id);
+    workers.push(officeWorkerOf(
+      { sessionId: child.id, name: (teammate && teammate.name) || officeCatalogNameOf(session, child.id) },
+      teammate || (team && team.native) ? 'teammate' : 'subagent',
+      sessions,
+    ));
   }
   const roleRank = (worker) => (worker.role === 'teammate' ? 0 : 1);
   workers.sort((left, right) => (
@@ -199,6 +236,7 @@ function buildOfficeModel(sessionSnapshot, workspaceSnapshot) {
       updatedAt: officeNumber(entry.updatedAt, 0),
       parentId: typeof entry.parentId === 'string' ? entry.parentId : '',
       origin: typeof entry.origin === 'string' ? entry.origin : '',
+      catalogEntries: officeCatalogOf(entry),
       work: officeWorkOf(entry),
       team: officeTeamOf(entry),
     });
@@ -222,7 +260,9 @@ function buildOfficeModel(sessionSnapshot, workspaceSnapshot) {
     const floors = [];
     for (const id of sessionIds) {
       const session = sessions.get(id);
-      if (!session) continue;
+      // DSH 0.3 may include side-conversation children in workspace membership;
+      // OfficeModel floors are top-level Sessions only (children stay with their parent).
+      if (!session || session.parentId) continue;
       assigned.add(id);
       floors.push(officeFloorOf(session, sessions, children));
     }
