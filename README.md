@@ -30,7 +30,7 @@ English | [简体中文](README.zh-CN.md)
 - **Lights mean work**: floor status strips, office windows and desk lamps follow each session's `running` flag; day/night is automatic (07:00–19:00 is day) or switchable.
 - **Agent Teams aware**: uses the `agentTeam` projection plus the native `subagentCatalog` roster and names on DSH 0.3 (legacy `agentTeam.members` is still supported), with `origin: 'subagent'` children as fallback so future orchestrators such as Super-agent workers show up as staff too. Side conversations stay out of the office. The main session gets the private office, teammates and subagents sit in the open office.
 - **Click-through**: click a floor → workspace, click an office → room, click a character → open that session; `Esc` goes up one level.
-- **Fixed-pixel world**: every object has a constant pixel size (floor 32, tower 420 wide, office 210×150, room core 760×488). Resizing the window reveals more or less of the office instead of stretching it; when a page no longer fits, the pixel pager on the elevator shaft flips pages.
+- **Fixed-pixel world**: every object has a constant pixel size (floor 32, tower 420 wide, office 210×150, room core 760×488). The tower and floor plan reveal more or less of the office as the window resizes; when a page no longer fits, the pixel pager on the elevator shaft flips pages. If the session room stage is smaller than its 760×488 core, the whole room scales down uniformly so every workstation and the boss office stay visible and clickable.
 - **Host-native chrome**: the page frames use the host's own `Button`, `SegmentedControl`, `Modal` and `Tooltip` where available (with a self-contained fallback), so light/dark themes and future DSH skins keep working.
 
 ## Install
@@ -73,7 +73,7 @@ After installation, refresh the DSH window once so the client bundle enters the 
 A bundle with a Host half and a Client half:
 
 - `index.js` — Host entry; the current version only keeps the bundle shape stable for future Super-agent adapters.
-- `client.js` — the browser module: subscribes to the session/workspace snapshots, folds them into an `OfficeModel` (workspace → floors → staff), then paints three fixed-pixel scenes on one canvas (responsive only in how much is visible). React owns the page chrome; the canvas owns the world.
+- `client.js` — the browser module: subscribes to the session/workspace snapshots, folds them into an `OfficeModel` (workspace → floors → staff), then paints three fixed-pixel scenes on one canvas (tower/floor plan reveal more with size; a small stage auto-fits the complete room core). React owns the page chrome; the canvas owns the world.
 - `cordis.patch.yml` — the bundle patch that inserts the plugin row.
 
 No build system: `scripts/build.mjs` concatenates the owned sources in `src/` into the single-file Client module. `scripts/verify.mjs` runs the model and all scenes offline over several viewports, pages and day/night states.
@@ -96,7 +96,7 @@ The office models "who is working" as a generic session graph instead of hard-co
 
 - The open office shows up to 6 seats; extra members appear as a “more members” chip.
 - Read-only visualization: no approving permissions or sending messages from inside the room.
-- Below the 760-pixel room core the fixed scene is cropped symmetrically; a wide enough window shows all six desks and the boss office.
+- Small session-room stages auto-fit the 760×488 core, so the pixel art renders smaller than the fixed 2× scale but stays complete and clickable.
 - Visual verification happens against a running DSH page; the plugin ships no preview page of its own.
 
 ## Development

@@ -586,6 +586,32 @@ for (const testCase of viewportCases) {
   }
 }
 
+// ---------------------------------------------------------------- room fit fallback
+// The tower and floor plan keep their fixed-pixel reveal-more behavior. A room
+// whose 760x488 core does not fit the stage instead scales the whole core down
+// uniformly, so every workstation and the boss office stay visible and clickable.
+for (const fitCase of [
+  { stage: [1160, 804], dpr: 1, scale: 1160 / 760 },
+  { stage: [971, 800], dpr: 1.5, scale: 971 / 760 },
+  { stage: [1400, 700], dpr: 1, scale: 700 / 488 },
+]) {
+  const view = modules.officeComputeViewport(fitCase.stage[0], fitCase.stage[1], fitCase.dpr, 'room');
+  const label = `room fit ${fitCase.stage[0]}x${fitCase.stage[1]}@${fitCase.dpr}`;
+  check(view.logicalWidth === 760 && view.logicalHeight === 488, `${label}: full room core must be the logical canvas`);
+  check(Math.abs(view.scale - fitCase.scale) < 1e-9, `${label}: uniform fit scale expected ${fitCase.scale}, got ${view.scale}`);
+  check(view.cssWidth <= fitCase.stage[0] + 1e-6 && view.cssHeight <= fitCase.stage[1] + 1e-6, `${label}: fitted canvas must stay inside the stage`);
+  check(Math.abs(view.cssWidth - fitCase.stage[0]) < 1e-6 || Math.abs(view.cssHeight - fitCase.stage[1]) < 1e-6, `${label}: fitted canvas should fill one stage axis`);
+  check(view.scale < 2, `${label}: fitted room must scale below the fixed-pixel size`);
+  const fitScene = modules.buildRoomScene(roomBoss, { w: view.logicalWidth, h: view.logicalHeight });
+  const memberHits = fitScene.hits.filter((hit) => hit.target && hit.target.kind === 'member');
+  check(memberHits.length === 5, `${label}: expected all 5 room members to have hits, got ${memberHits.length}`);
+  check(memberHits.every((hit) => hit.x >= 0 && hit.y >= 0 && hit.x + hit.w <= view.logicalWidth && hit.y + hit.h <= view.logicalHeight),
+    `${label}: every member hit must stay inside the fitted canvas`);
+}
+const wideRoomView = modules.officeComputeViewport(1600, 1000, 1, 'room');
+check(wideRoomView.logicalWidth === 800 && wideRoomView.logicalHeight === 500 && wideRoomView.scale === 2,
+  'room viewport at or above the core must keep the original fixed-pixel reveal-more behavior');
+
 // ---------------------------------------------------------------- report
 if (failures.length > 0) {
   console.error(`verify failed (${failures.length}):`);

@@ -1,8 +1,9 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.1] - 2026-12-18
 
 - Adapt the read-only office model to DSH 0.3.0-rc.2: derive an enabled Agent Team's roster and staff names from native `subagentCatalog`, keep ordinary subagents distinct from teammates, and ignore non-subagent workspace children such as side conversations.
+- Auto-fit the full 760×488 session-room core into smaller stages (uniform scale with matching label and hit-test transforms) so every teammate and the lead stay visible and clickable without changing the tower or floor-plan fixed-pixel behavior.
 
 ## [0.1.0] - 2026-11-06
 

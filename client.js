@@ -6946,9 +6946,9 @@ const OFFICE_NS = 'pixel.office';
 
 // ===== render.js =====
 // ===== render.js =====
-// Canvas lifecycle for the pixel office: responsive logical canvas, integer scaling
-// that fills the whole stage (no letterbox), animation clock, hit testing, hover/click
-// dispatch, day/night, and the short black transition between scenes.
+// Canvas lifecycle for the pixel office: responsive logical canvas, fixed-pixel scaling
+// that fills the stage, fit-to-window fallback for a room smaller than its core, animation
+// clock, hit testing, hover/click dispatch, day/night, and the short black transition.
 // The painters live in src/art-*.js and never touch DOM.
 
 const OFFICE_DEVICE_PIXEL_SCALE = 2; // fixed: 2 device pixels per art pixel at every window size
@@ -6956,19 +6956,24 @@ const OFFICE_TRANSITION_MS = 280;
 const OFFICE_FRAME_MS = 33; // ~30fps is plenty for this scene and keeps the GUI cheap
 
 /**
- * Fixed-pixel camera: every art pixel is exactly OFFICE_DEVICE_PIXEL_SCALE device pixels,
- * independent of the window size. Resizing the window therefore reveals more or less of
- * the office instead of rescaling the artwork, which is what the user asked for
- * ("楼层高度固定像素，这样我能调整视窗大小看看效果").
+ * Fixed-pixel camera: every art pixel is OFFICE_DEVICE_PIXEL_SCALE device pixels whenever
+ * the stage fits the scene. Resizing therefore reveals more or less of the tower/floor.
+ * The room has a fixed 760x488 core, so a smaller stage fits that core by scaling it down
+ * uniformly; all workstations and the boss office stay visible instead of being cropped.
  */
-function officeComputeViewport(stageWidth, stageHeight, devicePixelRatio) {
+function officeComputeViewport(stageWidth, stageHeight, devicePixelRatio, sceneKind) {
   const dpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
   const width = Math.max(1, stageWidth);
   const height = Math.max(1, stageHeight);
   const pixelScale = OFFICE_DEVICE_PIXEL_SCALE;
-  const logicalWidth = Math.max(1, Math.round((width * dpr) / pixelScale));
-  const logicalHeight = Math.max(1, Math.round((height * dpr) / pixelScale));
-  const scale = pixelScale / dpr; // CSS px per logical pixel
+  let logicalWidth = Math.max(1, Math.round((width * dpr) / pixelScale));
+  let logicalHeight = Math.max(1, Math.round((height * dpr) / pixelScale));
+  let scale = pixelScale / dpr; // CSS px per logical pixel
+  if (sceneKind === 'room' && (logicalWidth < ROOM_CORE_W || logicalHeight < ROOM_CORE_H)) {
+    logicalWidth = ROOM_CORE_W;
+    logicalHeight = ROOM_CORE_H;
+    scale = Math.min(width / logicalWidth, height / logicalHeight);
+  }
   return {
     dpr,
     pixelScale,
@@ -7067,7 +7072,7 @@ function createOfficeRenderer(options) {
     const dpr = (typeof window !== 'undefined' && Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0)
       ? window.devicePixelRatio
       : 1;
-    const view = officeComputeViewport(stageWidth, stageHeight, dpr);
+    const view = officeComputeViewport(stageWidth, stageHeight, dpr, scene && scene.kind);
     canvasWidth = view.logicalWidth;
     canvasHeight = view.logicalHeight;
     if (canvas.width !== canvasWidth) canvas.width = canvasWidth;
@@ -7199,6 +7204,8 @@ function createOfficeRenderer(options) {
 
   return {
     setScene(nextScene, optionsArg) {
+      const previousKind = scene && scene.kind;
+      const nextKind = nextScene && nextScene.kind;
       const previousKey = officeSceneKey(scene);
       const nextKey = officeSceneKey(nextScene);
       const animate = optionsArg && optionsArg.transition === false
@@ -7212,6 +7219,10 @@ function createOfficeRenderer(options) {
         transitionStart = -1;
       }
       lastPaint = 0;
+      if (previousKind !== nextKind) {
+        measure();
+        return;
+      }
       paint(performance.now());
     },
     setNight(value) {
