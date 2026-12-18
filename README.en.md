@@ -9,6 +9,7 @@ A fixed-pixel office tower · DSH 0.3.0-rc.2 adaptation maintained by Namiyau</p
 
 <p align="center">
   <a href="README.md">简体中文</a> ·
+  <a href="README.ja.md">日本語</a> ·
   <b>English</b>
 </p>
 
