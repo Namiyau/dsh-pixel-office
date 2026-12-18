@@ -379,8 +379,12 @@ function selectRoom(model, sessionId) {
   return null;
 }
 
-/** React hook: subscribe to the two live snapshots and fold them into one model. */
-function useOfficeModel(ctx) {
+/**
+ * React hook: subscribe to the two live snapshots and fold them into one model.
+ * `revision` lets the page re-evaluate time-based visibility (idle subagents) without
+ * waiting for a new snapshot.
+ */
+function useOfficeModel(ctx, revision) {
   const sessions = ctx && ctx.sessions;
   const workspaces = ctx && ctx.workspaces;
   const subscribeSessions = useCallback(
@@ -405,7 +409,7 @@ function useOfficeModel(ctx) {
 
   const model = useMemo(
     () => buildOfficeModel(sessionValues, workspaceValues),
-    [sessionValues, workspaceValues],
+    [sessionValues, workspaceValues, revision],
   );
   return { model, phase: model.phase };
 }

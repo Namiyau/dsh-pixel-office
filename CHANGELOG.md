@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.3] - 2026-12-18
+
+- Re-evaluate idle-worker visibility once a minute while the office page stays open, so a worker disappears at the 24-hour boundary even without a new session snapshot.
+
 ## [0.1.2] - 2026-12-18
 
 - Hide idle subagent/teammate workers after 24 hours without activity, using the child Session's `updatedAt` (falling back to the catalog entry's `createdAt`); running workers are always kept.

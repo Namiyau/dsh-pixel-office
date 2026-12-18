@@ -784,14 +784,14 @@ function OfficeSegmentedControl(props) {
 function OfficePage(props) {
   const ctx = props && props.ctx;
   const t = useOfficeLocale(ctx);
-  const { model, phase } = useOfficeModel(ctx);
+  const [clockTick, setClockTick] = useState(0);
+  const { model, phase } = useOfficeModel(ctx, clockTick);
 
   const [scope, setScope] = useState(() => ({ kind: 'city' }));
   const [layout, setLayout] = useState(null);
   const [viewport, setViewport] = useState({ w: OFFICE_DEFAULT_STAGE_WIDTH, h: OFFICE_DEFAULT_STAGE_HEIGHT });
   const [hoverTarget, setHoverTarget] = useState(null);
   const [displayMode, setDisplayMode] = useState(officeUiReadDisplayMode);
-  const [clockTick, setClockTick] = useState(0);
   const [helpOpen, setHelpOpen] = useState(false);
   const [scroll, setScroll] = useState(0);
 

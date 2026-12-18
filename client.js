@@ -6713,8 +6713,12 @@ function selectRoom(model, sessionId) {
   return null;
 }
 
-/** React hook: subscribe to the two live snapshots and fold them into one model. */
-function useOfficeModel(ctx) {
+/**
+ * React hook: subscribe to the two live snapshots and fold them into one model.
+ * `revision` lets the page re-evaluate time-based visibility (idle subagents) without
+ * waiting for a new snapshot.
+ */
+function useOfficeModel(ctx, revision) {
   const sessions = ctx && ctx.sessions;
   const workspaces = ctx && ctx.workspaces;
   const subscribeSessions = useCallback(
@@ -6739,7 +6743,7 @@ function useOfficeModel(ctx) {
 
   const model = useMemo(
     () => buildOfficeModel(sessionValues, workspaceValues),
-    [sessionValues, workspaceValues],
+    [sessionValues, workspaceValues, revision],
   );
   return { model, phase: model.phase };
 }
@@ -8060,14 +8064,14 @@ function OfficeSegmentedControl(props) {
 function OfficePage(props) {
   const ctx = props && props.ctx;
   const t = useOfficeLocale(ctx);
-  const { model, phase } = useOfficeModel(ctx);
+  const [clockTick, setClockTick] = useState(0);
+  const { model, phase } = useOfficeModel(ctx, clockTick);
 
   const [scope, setScope] = useState(() => ({ kind: 'city' }));
   const [layout, setLayout] = useState(null);
   const [viewport, setViewport] = useState({ w: OFFICE_DEFAULT_STAGE_WIDTH, h: OFFICE_DEFAULT_STAGE_HEIGHT });
   const [hoverTarget, setHoverTarget] = useState(null);
   const [displayMode, setDisplayMode] = useState(officeUiReadDisplayMode);
-  const [clockTick, setClockTick] = useState(0);
   const [helpOpen, setHelpOpen] = useState(false);
   const [scroll, setScroll] = useState(0);
 
