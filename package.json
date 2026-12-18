@@ -2,19 +2,25 @@
   "name": "dsh-pixel-office",
   "version": "0.1.3",
   "type": "module",
-  "description": "Pixel-art office for DeepSeek Harness: one fixed-pixel tower where every workspace is a floor and every session is an office, with lit windows, scrolling floors and click-through into any session.",
+  "description": "Pixel-art office for DeepSeek Harness 0.3: a fixed-pixel tower of workspaces and sessions with Agent Teams awareness, small-stage room fitting and 24-hour idle subagent hiding.",
   "license": "MIT",
   "author": "Thunderunruly",
+  "contributors": [
+    {
+      "name": "Namiyau",
+      "url": "https://github.com/Namiyau"
+    }
+  ],
   "engines": {
     "dsh": ">=0.2.1-rc.3 <0.3.0-0 || >=0.3.0-rc.2 <0.4.0-0"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Thunderunruly/agent-office.git"
+    "url": "git+https://github.com/Namiyau/dsh-pixel-office.git"
   },
-  "homepage": "https://github.com/Thunderunruly/agent-office#readme",
+  "homepage": "https://github.com/Namiyau/dsh-pixel-office#readme",
   "bugs": {
-    "url": "https://github.com/Thunderunruly/agent-office/issues"
+    "url": "https://github.com/Namiyau/dsh-pixel-office/issues"
   },
   "keywords": [
     "deepseek",
@@ -44,7 +50,8 @@
     "icon.svg",
     "screenshots.json",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE.md"
   ],
   "dsh": {
     "bundle": {

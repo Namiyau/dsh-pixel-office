@@ -3,6 +3,7 @@
 ## [0.1.3] - 2026-12-18
 
 - Re-evaluate idle-worker visibility once a minute while the office page stays open, so a worker disappears at the 24-hour boundary even without a new session snapshot.
+- First public GitHub release of the Namiyau-maintained DSH 0.3 adaptation; the original MIT license and Thunderunruly copyright notice are retained, and README/release metadata are updated for the new repository.
 
 ## [0.1.2] - 2026-12-18
 
